@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+results/
+colab_notebooks/
+*.npz
+*.npy
+*.parquet
+*.so
+*.zip
+*.log
