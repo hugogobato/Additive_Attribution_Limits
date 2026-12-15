@@ -1,0 +1,155 @@
+% Evidence-Earned Mathematical Theory for Additive Attribution Limits
+% Targets: Theorem 1 (Spectral Decomposition & 1/17 Minimax Optimality),
+%          Proposition 2 (Degeneracies & 2^q Cube Density),
+%          Theorem 3 (Unbiased Three-Way Decomposition, Variance, Concentration & Kurtosis Scope),
+%          Proposition 4 (Additive-Norm Invariance Separation vs. 2-Point Noise Stability).
+
+\section{Theoretical Guarantees}
+\label{sec:theory}
+
+Let $[d] = \{1, \dots, d\}$ denote $d$ disjoint training units (either individual examples when $d = N$ or declared data groups), and let $\mathcal{S}_{d,k} = \binom{[d]}{k}$ be the fixed-size Boolean slice equipped with the uniform probability measure $\pi$. By complementation symmetry we assume $2 \le k \le d/2$, and write $h = d - k$, $p = k/d \in (0, 1/2]$, and $t = kh/d = k(1-p)$. For any square-integrable response expectation $f \in L^2(\mathcal{S}_{d,k}, \pi)$, the Johnson association scheme $J(d, k)$ induces the orthogonal eigenspace decomposition $L^2(\mathcal{S}_{d,k}, \pi) = \bigoplus_{\ell=0}^{k} V_\ell$ \citep{filmus2016orthogonal}, where $V_0$ is the space of constants, $V_0 \oplus V_1 = \{S \mapsto a + \sum_{j \in S} b_j : a \in \mathbb{R}, b \in \mathbb{R}^d\}$ is the exact space of additive attribution functions on the slice, and the eigenspace dimensions are $m_\ell = \binom{d}{\ell} - \binom{d}{\ell-1}$ (with $m_0 = 1$). Writing $f = \sum_{\ell=0}^{k} f_\ell$ with $f_\ell \in V_\ell$ and $W_\ell = \|f_\ell\|_2^2$, the systematic variance decomposes as $V = \operatorname{Var}(f(S)) = W_1 + R_*$, where the irreducible non-additive variance is $R_* = \sum_{\ell=2}^{k} W_\ell$.
+
+For any distance $r \in \{0, \dots, k\}$, let $M_r$ be the Markov operator moving from $S \in \mathcal{S}_{d,k}$ to a uniformly random subset $S'$ with $|S \cap S'| = k - r$. By Lemma~4.3 of \citet{filmus2016orthogonal}, every $V_\ell$ is an eigenspace of $M_r$ with exact eigenvalue equal to the normalized Eberlein polynomial
+\begin{equation}
+\label{eq:eberlein}
+\mu_\ell(d, k, r)
+\;=\;
+\frac{1}{\binom{k}{r}\binom{h}{r}}
+\sum_{i=\max(0, r-k+\ell, r-h+\ell)}^{\min(r, \ell)}
+(-1)^i \binom{\ell}{i} \binom{k-\ell}{r-i} \binom{h-\ell}{r-i}.
+\end{equation}
+
+\begin{theorem}[Spectral Decomposition and Sharp $1/17$ Minimax Distortion]
+\label{thm:minimax}
+Let $a, b$ be nonnegative integers satisfying $a + b \le k$, drawn independently of $f$ from any probability distribution $\nu$ with $\mathbb{P}_\nu(ab > 0) > 0$. Conditional on $(a, b)$, draw $S \sim \mathrm{Unif}(\mathcal{S}_{d,k})$, sample disjoint subsets $A_1, A_2 \subset S$ of sizes $a, b$ and disjoint subsets $B_1, B_2 \subset S^c$ of sizes $a, b$ uniformly at random, and form the four slice vertices $S$, $S_1 = (S \setminus A_1) \cup B_1$, $S_2 = (S \setminus A_2) \cup B_2$, and $S_{12} = (S \setminus (A_1 \cup A_2)) \cup (B_1 \cup B_2)$. Define the noiseless contrast $D_0 = f(S) - f(S_1) - f(S_2) + f(S_{12})$ and its expected energy $Q_\nu(f) = \mathbb{E}[D_0^2]$. Then:
+\begin{enumerate}
+\item \textbf{Exact spectral identity and sharp finite-$d$ sandwich:} Every additive function satisfies $D_0 \equiv 0$ pointwise, and for every $f \in L^2(\mathcal{S}_{d,k}, \pi)$,
+\begin{equation}
+\label{eq:spectral_energy}
+Q_\nu(f) \;=\; \sum_{\ell=2}^{k} \bar{\lambda}_\ell(\nu)\, W_\ell,
+\qquad
+\bar{\lambda}_\ell(\nu) \;=\; \mathbb{E}_{(a,b)\sim\nu}\!\left[4\bigl(1 - \mu_\ell(d,k,a) - \mu_\ell(d,k,b) + \mu_\ell(d,k,a+b)\bigr)\right].
+\end{equation}
+Setting $L_\nu = \min_{2 \le \ell \le k} \bar{\lambda}_\ell(\nu)$ and $H_\nu = \max_{2 \le \ell \le k} \bar{\lambda}_\ell(\nu)$, whenever $L_\nu > 0$ the bounds $Q_\nu(f)/H_\nu \le R_*(f) \le Q_\nu(f)/L_\nu$ are tight over $L^2(\mathcal{S}_{d,k}, \pi)$. Among all single-scalar calibrations $Q_\nu(f)/c$ ($c > 0$), the worst-case relative population bias $\sup_{R_*(f)>0} |Q_\nu(f)/(c R_*(f)) - 1|$ is uniquely minimized at $c_\nu = (L_\nu + H_\nu)/2$ with optimal distortion
+\begin{equation}
+\label{eq:distortion}
+\delta(\nu) \;=\; \frac{H_\nu - L_\nu}{H_\nu + L_\nu}.
+\end{equation}
+\item \textbf{Exact finite-$d$ cubic ceiling:} For every $k \ge 3$ and all positive integers $a, b$ with $a + b \le k$,
+\begin{equation}
+\label{eq:cubic_exact}
+\lambda_3(a,b) \;=\; 12\, W_{d,k}\, a b\, (z_{d,k} - a - b) \;\le\; 12\, W_{d,k} \left(\frac{z_{d,k}}{3}\right)^3,
+\end{equation}
+where, writing $(n)_j = n(n-1)\cdots(n-j+1)$, $U = 1/(k)_2 + 2/(kh) + 1/(h)_2$, $P = 1/(k)_3 + 1/(h)_3$, $T = 1/[(k)_2 h] + 1/[k(h)_2]$, $W_{d,k} = P + 3T$, and $z_{d,k} = 2(U + P + T)/W_{d,k} \ge a + b$. Moreover, $H_\nu > 4$ whenever $\mathbb{P}_\nu(ab > 0) = 1$.
+\item \textbf{Sharp asymptotic minimax optimality of $1/17$:} Suppose $d \to \infty$ with $k/d \to p \in [1/4, 1/2]$. Over all sequences of nonnegative mixtures $\nu_d$ supported on $\{a, b \ge 0 : a+b \le k\}$ with $\mathbb{P}_{\nu_d}(ab > 0) > 0$,
+\begin{equation}
+\label{eq:minimax_1_17}
+\liminf_{d \to \infty} \inf_{\nu_d} \delta(\nu_d) \;\ge\; \frac{1}{17} \;\approx\; 0.05882.
+\end{equation}
+Furthermore, this exact $1/17$ limit is attained simultaneously by two designs calibrated to the universal fraction $u^*(p) = \min(1/2, \tfrac{2}{3}(1-p))$: (i) the deterministic equal-swap design $a = b = s^* = \min(\lfloor k/2 \rfloor, \operatorname{round}(\tfrac{2}{3}t))$, and (ii) the i.i.d.\ randomized matching design that matches $S$ to $k$ uniform elements of $S^c$ and independently assigns each matched pair to direction $1$ with probability $u^*(p)$, direction $2$ with probability $u^*(p)$, or frozen with probability $1 - 2u^*(p)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+We verify each part in turn.
+
+\emph{Part 1.} For any additive function $g(S) = \alpha + \sum_{j \in S} \beta_j$, expanding the four vertices gives $g(S) - g(S_1) - g(S_2) + g(S_{12}) = (\sum_{A_1} \beta - \sum_{B_1} \beta) - (\sum_{A_1} \beta - \sum_{B_1} \beta) = 0$ pointwise. By permutation invariance of the uniform slice, each of the four vertices has marginal law $\pi$; the unordered pairs $\{S, S_1\}$ and $\{S_2, S_{12}\}$ are uniformly distributed at Johnson distance $a$, $\{S, S_2\}$ and $\{S_1, S_{12}\}$ at distance $b$, and the two diagonals $\{S, S_{12}\}$ and $\{S_1, S_2\}$ at distance $a + b$. Expanding $\mathbb{E}[D_0^2 \mid a, b]$ yields
+\[
+\mathbb{E}[D_0^2 \mid a, b]
+= 4\langle f, f \rangle - 4\langle f, M_a f \rangle - 4\langle f, M_b f \rangle + 4\langle f, M_{a+b} f \rangle
+= \sum_{\ell=2}^{k} 4\bigl(1 - \mu_\ell(a) - \mu_\ell(b) + \mu_\ell(a+b)\bigr) W_\ell,
+\]
+since $\mu_0(r) = 1$ and $\mu_1(r) = 1 - r/t$ give $\lambda_0 = \lambda_1 = 0$ identically. Taking expectation over $(a,b) \sim \nu$ proves \eqref{eq:spectral_energy}. Evaluating on pure eigenfunctions $f \in V_\ell$ shows that $Q_\nu(f)/R_*(f)$ achieves every $\bar{\lambda}_\ell(\nu)$ for $2 \le \ell \le k$, so $[Q_\nu/H_\nu, Q_\nu/L_\nu]$ is sharp and $\max(|L_\nu/c - 1|, |H_\nu/c - 1|)$ is minimized when $1 - L_\nu/c = H_\nu/c - 1$, yielding $c_\nu = (L_\nu + H_\nu)/2$ and distortion $(H_\nu - L_\nu)/(H_\nu + L_\nu)$.
+
+\emph{Part 2.} Null draws with $ab = 0$ contribute $\lambda_\ell(a,b) \equiv 0$ and cancel from the ratio $(H_\nu - L_\nu)/(H_\nu + L_\nu)$ upon conditioning on $ab > 0$; thus assume $\mathbb{P}_\nu(ab > 0) = 1$. For any $r > 0$, $M_r$ has zero diagonal entries, so $\operatorname{tr}(M_r) = 0$. Taking the trace of the contrast operator $4(I - M_a - M_b + M_{a+b})$ on $L^2(\mathcal{S}_{d,k})$ yields $\sum_{\ell=0}^{k} m_\ell \lambda_\ell(a,b) = 4 \binom{d}{k}$. Since $\lambda_0 = \lambda_1 = 0$ and $\sum_{\ell=2}^k m_\ell = \binom{d}{k} - d < \binom{d}{k}$, averaging over $(a,b) \sim \nu$ gives
+\[
+H_\nu \;\ge\; \frac{\sum_{\ell=2}^k m_\ell \bar{\lambda}_\ell(\nu)}{\sum_{\ell=2}^k m_\ell} \;=\; \frac{4\binom{d}{k}}{\binom{d}{k} - d} \;>\; 4.
+\]
+For degree $\ell = 3$, evaluate $M_r$ on the harmonic basis element $\psi(S) = \prod_{m=1}^{3} (\mathbf{1}\{u_m \in S\} - \mathbf{1}\{v_m \in S\})$ for three disjoint pairs $(u_m, v_m)$ initially split by $S$ ($u_m \in S, v_m \notin S$). A random distance-$r$ neighbor $S'$ yields $\psi(S') = (-1)^i$ if $i$ pairs swap endpoints and $3 - i$ pairs remain unswapped, and $0$ if any pair becomes unsplit; equivalently, letting $I_m = \mathbf{1}\{u_m \text{ leaves } S\}$ and $J_m = \mathbf{1}\{v_m \text{ enters } S\}$, we have $\psi(S') = \prod_{m=1}^{3} (1 - I_m - J_m)$. Expanding this product using symmetric hypergeometric moments of $r$ draws without replacement from $k$ inside and $h$ outside elements gives $\mu_3(d,k,r) = 1 - A_{d,k} r + V_{d,k} r^2 - W_{d,k} r^3$ with $V_{d,k} = 3(U + P + T)$ and $W_{d,k} = P + 3T$. Substituting into $\lambda_3(a,b) = 4[1 - \mu_3(a) - \mu_3(b) + \mu_3(a+b)]$, the constant and linear terms cancel identically, leaving
+\[
+\lambda_3(a,b) = 4\bigl[2 V_{d,k} ab - 3 W_{d,k} ab(a+b)\bigr] = 12 W_{d,k} ab (z_{d,k} - a - b),
+\]
+where $z_{d,k} = 2 V_{d,k} / (3 W_{d,k})$. Since $\lambda_3(a,b) = \mathbb{E}[D_0(\psi)^2 \mid a,b]/\|\psi\|_2^2 \ge 0$ for all positive $a,b$ with $a+b \le k$, we have $z_{d,k} \ge a + b$. Applying the AM--GM inequality to the three nonnegative numbers $a, b, z_{d,k} - a - b$ (whose sum is $z_{d,k}$) yields $ab(z_{d,k} - a - b) \le (z_{d,k}/3)^3$, proving \eqref{eq:cubic_exact}.
+
+\emph{Part 3.} As $d \to \infty$ with $k/d \to p \in [1/4, 1/2]$, straightforward algebra gives $U = t^{-2}(1 + O(d^{-1}))$, $P + 3T = t^{-3}(1 + O(d^{-1}))$, $W_{d,k} = t^{-3}(1 + O(d^{-1}))$, and $z_{d,k} = 2t(1 + O(d^{-1}))$. Substituting into \eqref{eq:cubic_exact} gives $\lambda_3(a,b) \le 12 t^{-3} (2t/3)^3 (1 + O(d^{-1})) = \tfrac{32}{9} + O(d^{-1})$ uniformly over all feasible $(a,b)$. Taking expectations over $\nu_d$ yields $L_{\nu_d} \le \bar{\lambda}_3(\nu_d) \le \tfrac{32}{9} + O(d^{-1})$. Combined with $H_{\nu_d} > 4$, this forces
+\[
+\delta(\nu_d) \;=\; \frac{H_{\nu_d} - L_{\nu_d}}{H_{\nu_d} + L_{\nu_d}} \;\ge\; \frac{4 - 32/9}{4 + 32/9} - O(d^{-1}) \;=\; \frac{1}{17} - O(d^{-1}),
+\]
+establishing the minimax lower bound \eqref{eq:minimax_1_17}.
+
+To prove attainment by both the deterministic $s^*$ design and the i.i.d.\ $u^*(p)$ design, note that for $p \in [1/4, 1/2]$ we have $\tfrac{2}{3}(1-p) \le \tfrac{1}{2}$, so $u^*(p) = \tfrac{2}{3}(1-p)$ and $k u^*(p) = \tfrac{2}{3} t$. Thus under both designs, $(a/t, b/t) \xrightarrow{p} (2/3, 2/3)$ as $d \to \infty$ (by integer rounding for deterministic $s^*$ and by the weak law of large numbers for $\mathrm{Multinomial}(k; u^*, u^*, 1-2u^*)$). For any fixed degree $\ell \ge 2$, coupling without-replacement draws of $\ell$ inside and $\ell$ outside positions to independent Bernoulli draws until the first repeat incurs total variation error at most $O(\ell^2(1/k + 1/h))$, giving $\mu_\ell(d,k,r) = (1 - r/t)^\ell + O_\ell(d^{-1})$ uniformly in $r$. Hence for every fixed $\ell \ge 2$,
+\[
+\bar{\lambda}_\ell \;\longrightarrow\; \lambda_\ell^\infty \;=\; 4\bigl[1 - 2(1/3)^\ell + (-1/3)^\ell\bigr].
+\]
+Direct inspection shows $\lambda_2^\infty = \lambda_3^\infty = 32/9$ and $32/9 < \lambda_\ell^\infty \le 4(1 + 3^{-\ell})$ for all $\ell \ge 4$ (with $\sup_{\ell \ge 2} \lambda_\ell^\infty = 4$ because $\lambda_4^\infty = 320/81 < 4$ and $\lambda_5^\infty = 960/243 < 4$, while $\lambda_\ell^\infty \to 4$ as $\ell \to \infty$). To control all high degrees $\ell \ge J$ uniformly, observe that $|\mu_\ell(d,k,r)|$ is bounded by the probability that the first $J$ designated split pairs all remain split after a distance-$r$ move. Conditional on $r/t \to z$, this probability converges by the same coupling to $[1 - z + 2 z^2 p(1-p)]^J$. For $z \in \{2/3, 4/3\}$ and $p \in [1/4, 1/2]$, we have $p(1-p) \le 1/4$, so $1 - z + 2z^2 p(1-p) \le 1 - z + z^2/2 = 5/9$ at both $z = 2/3$ and $z = 4/3$. Averaging over the bounded indicators for random $(a,b)$ gives $\limsup_{d \to \infty} \sup_{\ell \ge J} |\mathbb{E}[\mu_\ell(a)]| \le (5/9)^J$ and likewise for $a+b$. Choosing $J$ arbitrarily large proves $\liminf_{d\to\infty} L_{\nu_d} \ge 32/9$ and $\limsup_{d\to\infty} H_{\nu_d} \le 4$, so $\delta(\nu_d) \to (4 - 32/9)/(4 + 32/9) = 1/17$.
+\end{proof}
+
+\begin{proposition}[Degeneracies of Naive Scales and $2^q$-Cube Detection Density]
+\label{prop:degeneracy_cubes}
+On the balanced slice $k = d/2$ ($d \ge 4$ even):
+\begin{enumerate}
+\item \textbf{Single-swap collapse:} At $a = b = 1$, $\lambda_2(d, d/2, 1) = \frac{128(d-1)}{d^2(d-2)} = \Theta(d^{-2})$.
+\item \textbf{Complementary-half blind spot:} At $a = b = k/2 = d/4$, $\mu_\ell(d, d/2, d/2) = (-1)^\ell$ and $\mu_\ell(d, d/2, d/4) = 0$ for all odd $\ell$, so $\lambda_\ell(d, d/2, d/4) = 0$ identically for every odd degree $\ell \in \{3, 5, 7, \dots\}$.
+\item \textbf{$2^q$-cube contrast density:} Partitioning $k$ matched pairs into $q \ge 2$ disjoint swap blocks defines an embedded $2^q$-vertex cube in $\mathcal{S}_{d,k}$ supporting $2^q - q - 1$ mutually orthogonal nonlinear Walsh contrasts (all orders $\ge 2$) that annihilate $V_0 \oplus V_1$ pointwise. Under homoscedastic Gaussian noise $\mathcal{N}(0, \sigma^2)$ with $R$ replicates per vertex and total budget $B = M 2^q R$, the pooled exact $F$-test achieves numerator degrees of freedom $M(2^q - q - 1) = \frac{B}{R}(1 - \frac{q+1}{2^q})$ (rising from $0.25\, B/R$ at $q=2$ to $0.6875\, B/R$ at $q=4$ and $0.8125\, B/R$ at $q=5$), strictly increasing contrast-per-evaluation efficiency for pure detection.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Part 1 follows directly from \eqref{eq:eberlein} at $r \in \{1, 2\}$ and $\ell = 2$: $\mu_2(d, d/2, 1) = 1 - \frac{4(d-1)}{d^2} \cdot 2 + \frac{16}{d^2}$ simplified via $\mu_2(r) = 1 - \frac{8r}{d} + \frac{16r(r-1)}{d(d-2)} + \dots$ yields $\lambda_2(d, d/2, 1) = 4[1 - 2\mu_2(1) + \mu_2(2)] = \frac{128(d-1)}{d^2(d-2)}$. Part 2 follows because $r = d/2$ maps $S \mapsto S^c$ (negating every indicator difference $\mathbf{1}\{u \in S\} - \mathbf{1}\{v \in S\}$ and hence multiplying $V_\ell$ by $(-1)^\ell$), while at $r = d/4$ swapping $S'$ with $(S')^c$ preserves the distance-$d/4$ distribution from $S$ and negates odd-degree harmonic functions, forcing $\mu_\ell(d, d/2, d/4) = -\mu_\ell(d, d/2, d/4) = 0$ for all odd $\ell$, hence $\lambda_\ell = 4[1 - 0 + (-1)^\ell] = 0$. Part 3 follows because the $2^q \times 2^q$ Walsh--Hadamard matrix on $\{0,1\}^q$ has $1$ constant row and $q$ linear rows spanning the restriction of $V_0 \oplus V_1$ to the embedded cube; the remaining $2^q - q - 1$ rows are mutually orthogonal, orthogonal to all additive functions on the cube, and yield independent $\chi^2$ numerator components under homoscedastic Gaussian vertex noise, independent of the pooled within-vertex pure-error sum of squares with $M 2^q (R-1)$ degrees of freedom.
+\end{proof}
+
+\begin{theorem}[Finite-Sample Three-Way Decomposition, Concentration, and Rare-Event Scope]
+\label{thm:inference}
+Suppose we observe $M \ge 3$ independent $4$-vertex exchange quartets with $R \ge 2$ conditionally independent retraining replicates $Y_{m,v}^{(r)} = f(S_{m,v}) + \varepsilon_{m,v}^{(r)}$ ($B = 4MR$ total calls), where $\mathbb{E}[\varepsilon_{m,v}^{(r)} \mid S_{m,v}] = 0$ and $\operatorname{Var}(\varepsilon_{m,v}^{(r)} \mid S_{m,v}) = \sigma^2(S_{m,v})$ may be heteroscedastic. Define $D_m^{(r)} = Y_{m,0}^{(r)} - Y_{m,1}^{(r)} - Y_{m,2}^{(r)} + Y_{m,3}^{(r)}$, the within-quartet U-statistic $q_m = \bar{D}_m^2 - s_{D,m}^2 / R = \frac{1}{R(R-1)} \sum_{a \ne b} D_m^{(a)} D_m^{(b)}$, and the estimators $\hat{Q} = \frac{1}{M}\sum_{m=1}^{M} q_m$, $\hat{\sigma}^2 = \frac{1}{4M} \sum_{m=1}^{M}\sum_{v=0}^{3} s_{Y,m,v}^2$, and
+\[
+\widehat{\operatorname{Var}}(f) \;=\; \frac{1}{4M} \sum_{m=1}^{M}\sum_{v=0}^{3} U(Y_{m,v}) \;-\; \frac{1}{M(M-1)} \sum_{m \ne n} \bar{Y}_m \bar{Y}_n,
+\]
+where $U(z) = \bar{z}^2 - s_z^2/R$ and $\bar{Y}_m = \frac{1}{4R}\sum_{v,r} Y_{m,v}^{(r)}$. Then:
+\begin{enumerate}
+\item \textbf{Exact finite-sample unbiasedness:} $\mathbb{E}[\hat{Q}] = Q$, $\mathbb{E}[\hat{\sigma}^2] = \sigma^2 = \mathbb{E}[\sigma^2(S)]$, and $\mathbb{E}[\widehat{\operatorname{Var}}(f)] = \operatorname{Var}(f(S))$ identically for all $M \ge 2, R \ge 2$, regardless of heteroscedasticity or $(a, b)$.
+\item \textbf{Exact variance:} Writing $u_m = \sum_{v=0}^{3} \sigma^2(S_{m,v})$,
+\begin{equation}
+\label{eq:exact_var}
+\operatorname{Var}(\hat{Q}) \;=\; \frac{1}{M}\left[\operatorname{Var}(D_0^2) + \frac{4\,\mathbb{E}[u_m D_0^2]}{R} + \frac{2\,\mathbb{E}[u_m^2]}{R(R-1)}\right],
+\end{equation}
+which under homoscedastic noise ($\sigma^2(S) \equiv \sigma^2$, $u_m = 4\sigma^2$) and budget $B = 4MR$ specializes to $\operatorname{Var}(\hat{Q}) = \frac{4}{B}[R\operatorname{Var}(D_0^2) + 16\sigma^2 Q + 32\sigma^4/(R-1)]$.
+\item \textbf{Concentration and joint CLT:} If $D_0$ and $\varepsilon_{m,v}^{(r)}$ are sub-Gaussian with variance proxies $\tau_f^2$ and $\tau_\varepsilon^2$, then $q_m - Q$ is sub-exponential with parameters $(v_q, b_q)$ independent of $(d, a, b)$, yielding Bernstein concentration $\mathbb{P}(|\hat{Q} - Q| \ge \eta) \le 2\exp\!\bigl(-M \min(\eta^2/(2 v_q), \eta/(2 b_q))\bigr)$, i.e., $O(\eta^{-2} \log(1/\delta))$ sample complexity for estimating $Q$ to additive error $\eta$. Moreover, whenever $\mathbb{E}[f(S)^4] + \mathbb{E}[\varepsilon^4] < \infty$, $\sqrt{M}(\hat{Q} - Q, \widehat{\operatorname{Var}}(f) - V) \xrightarrow{d} \mathcal{N}(0, \Sigma)$ as $M \to \infty$, validating asymptotically exact Fieller and delta confidence intervals for $R_{\mathrm{add}}^2 = 1 - R_*/V$ whenever $V > 0$.
+\item \textbf{Bounded-kurtosis necessity (rare-event witness):} Without fourth-moment control on $D_0$, no choice of replicate count $R$ guarantees high power at small $M$. Specifically, on $J(128, 64)$ with $s^* = 22$, the projected 8-way AND function normalized to $R_* = 0.10$ activates a quartet with exact probability $\pi = 4[\binom{64}{8} - 2\binom{42}{8} + \binom{20}{8}]/\binom{128}{8} = 0.01172336$. Consequently, any $\alpha$-level contrast test using $M$ independent quartets has power bounded above by $1 - (1-\alpha)(1-\pi)^M$ for every $R \ge 2$, requiring at least $M \ge 133$ independent quartets to reach $80\%$ power at $\alpha = 0.05$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{Part 1.} Conditional on the quartet $(S_{m,0}, \dots, S_{m,3})$, replicate independence gives $\mathbb{E}[D_m^{(a)} D_m^{(b)} \mid \text{quartet}] = D_{0,m}^2$ for $a \ne b$, so $\mathbb{E}[q_m] = \mathbb{E}[D_0^2] = Q$. Similarly $\mathbb{E}[s_{Y,m,v}^2 \mid S_{m,v}] = \sigma^2(S_{m,v})$ implies $\mathbb{E}[\hat{\sigma}^2] = \sigma^2$, and $\mathbb{E}[U(Y_{m,v}) \mid S_{m,v}] = f(S_{m,v})^2$ implies $\mathbb{E}[\frac{1}{4M}\sum_{m,v} U(Y_{m,v})] = \mathbb{E}[f(S)^2]$. Because quartets $m \ne n$ are independent and every vertex is uniform on $\mathcal{S}_{d,k}$, $\mathbb{E}[\bar{Y}_m \bar{Y}_n] = \mathbb{E}[\bar{Y}_m]\mathbb{E}[\bar{Y}_n] = (\mathbb{E}[f(S)])^2$, proving $\mathbb{E}[\widehat{\operatorname{Var}}(f)] = \operatorname{Var}(f(S))$.
+
+\emph{Part 2.} Write $D_m^{(r)} = D_{0,m} + \eta_m^{(r)}$, where conditional on the quartet the errors $\eta_m^{(1)}, \dots, \eta_m^{(R)}$ are independent, zero-mean, with variance $u_m = \sum_{v=0}^3 \sigma^2(S_{m,v})$. Then
+\[
+q_m - D_{0,m}^2 \;=\; \frac{2 D_{0,m}}{R} \sum_{r=1}^{R} \eta_m^{(r)} \;+\; \frac{1}{R(R-1)} \sum_{a \ne b} \eta_m^{(a)} \eta_m^{(b)}.
+\]
+Conditional on the quartet, the two sums are uncorrelated (odd vs.\ even powers of independent centered variables), the first has conditional variance $4 u_m D_{0,m}^2 / R$, and in the second only matched unordered pairs $\{a,b\}$ have nonzero covariance (yielding $2 R(R-1) u_m^2 / [R(R-1)]^2 = 2 u_m^2 / [R(R-1)]$). Applying the law of total variance and dividing by $M$ for independent quartets proves \eqref{eq:exact_var}.
+
+\emph{Part 3.} Since products of sub-Gaussian random variables are sub-exponential with Orlicz $\psi_1$-norm bounded by the product of their $\psi_2$-norms, each $q_m$ has $\psi_1$-norm depending only on $(\tau_f, \tau_\varepsilon)$ and completely independent of $(d, a, b)$ because additive terms vanish identically in $D_m^{(r)}$. Bernstein's inequality for independent centered sub-exponential variables yields the stated tail bound. Joint asymptotic normality of $(\hat{Q}, \widehat{\operatorname{Var}}(f))$ follows immediately from the multivariate CLT for degree-2 U-statistics \citep{serfling1980approximation} (since $\hat{Q}$ is an average of i.i.d.\ quartet variables and $\widehat{\operatorname{Var}}(f)$ is a non-degenerate degree-2 U-statistic across independent quartets), and Fieller's ratio CI inherits asymptotic $1-\alpha$ coverage by Slutsky's theorem whenever $V > 0$.
+
+\emph{Part 4.} Subtracting the affine projection of the 8-way AND indicator leaves every quartet contrast unchanged. The raw indicator equals $1$ on a vertex only if all $8$ distinguished indices lie inside that vertex; for $D_0 \ne 0$, the 8 indices must appear together in exactly one of the four corners and intersect both moving blocks (otherwise they appear in zero, two canceling, or all four corners). Since the four corner events are pairwise disjoint for $2s \le k$, inclusion--exclusion over the two $s$-blocks of each corner gives exact probability $\pi = 4[\binom{k}{8} - 2\binom{k-s}{8} + \binom{k-2s}{8}]/\binom{d}{8}$, which evaluates to $0.01172336$ at $(128, 64, 22)$. On the event of probability $(1-\pi)^M$ that all $M$ quartets are inactive, $D_{0,m} = 0$ for all $m$, so any level-$\alpha$ null-calibrated test rejects with probability at most $\alpha$. Even with rejection probability $1$ on the complementary event, power is at most $\alpha(1-\pi)^M + 1 - (1-\pi)^M = 1 - (1-\alpha)(1-\pi)^M$. Setting this upper bound $\ge 0.80$ at $\alpha = 0.05$ yields $M \ge \lceil \log(0.20/0.95) / \log(1 - \pi) \rceil = 133$.
+\end{proof}
+
+\begin{proposition}[Additive-Norm Invariance vs.\ 2-Point Noise-Stability Estimators]
+\label{prop:saunshi_sep}
+Consider the slice family $f_C(S) = C \cdot g_1(S) + \sqrt{\varepsilon}\, g_2(S)$ on $\mathcal{S}_{d,k}$ ($k = d/2 \ge 3$), where $g_1 \in V_1$ and $g_2 \in V_2$ are unit-variance eigenfunctions with uniformly bounded fourth moments, $\varepsilon > 0$ is fixed, $C > 0$ is an arbitrarily large additive amplitude ($W_1 = C^2$, $R_* = \varepsilon$), and observations carry independent homoscedastic noise $\sigma^2 > 0$.
+\begin{enumerate}
+\item \textbf{Exchange-contrast invariance:} The variance $\operatorname{Var}(\hat{Q}/c)$ of our minimax exchange estimator is strictly independent of $C$ (bounded by $O((\varepsilon^2 + \sigma^2 \varepsilon + \sigma^4)/B)$).
+\item \textbf{Variance blow-up of 2-point noise-stability inversion:} Let $\hat{R}_*^{\mathrm{NS}}$ be the centered, replicate-debiased 2-point noise-stability estimator \citep{saunshi2023understanding} that allocates $B = 12 M$ calls across $M$ independent 3-pair superblocks at fixed distinct normalized correlations $0 = \rho_0 < \rho_1 < \rho_2 < 1$ (with $R = 2$ replicates per endpoint) and forms $\hat{R}_*^{\mathrm{NS}} = \widehat{\operatorname{Var}}(f) - \sum_{j=0}^{2} w_j \hat{h}(\rho_j)$, where $w = (w_0, w_1, w_2)^\top$ is the exact degree-2 Vandermonde derivative weight vector satisfying $\sum_j w_j = 0$, $\sum_j w_j \rho_j = 1$, and $\sum_j w_j \rho_j^2 = 0$. Then, even though $\hat{R}_*^{\mathrm{NS}}$ is unbiased for $R_* = \varepsilon$ on this degree-2 class (achieving $O_C(\varepsilon^{-2})$ sample complexity for fixed $C$), its variance satisfies
+\begin{equation}
+\label{eq:saunshi_blowup}
+\operatorname{Var}\!\left(\hat{R}_*^{\mathrm{NS}}\right) \;\ge\; \frac{C^4}{M} \sum_{j=0}^{2} w_j^2 \operatorname{Var}\!\left(g_1(S^{(j)}) g_1(S'^{(j)})\right) \;=\; \Omega\!\left(\frac{W_1^2}{B}\right),
+\end{equation}
+which diverges quartically in the additive norm $C$ (quadratically in $W_1 = C^2$), producing an arbitrarily large variance ratio $\operatorname{Var}(\hat{R}_*^{\mathrm{NS}}) / \operatorname{Var}(\hat{Q}/c) = \Omega(W_1^2 / (\varepsilon + \sigma^2)^2)$ as $W_1 \to \infty$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Part 1 holds identically because $g_1 \in V_1$ vanishes pointwise in every quartet contrast $D_m^{(r)}$, so the distribution of $\hat{Q}$ does not depend on $C$. For Part 2, let $Z_j = g_1(S^{(j)}) g_1(S'^{(j)})$ be the normalized pair product at correlation $\rho_j$ (independent across $j = 0, 1, 2$ within each superblock). At $C \to \infty$ with $(\varepsilon, \sigma^2)$ fixed, scaling $\hat{R}_*^{\mathrm{NS}}$ by $C^{-2}$ converges in $L^2$ to the exact degree-1 fluctuation
+\[
+\frac{\hat{R}_*^{\mathrm{NS}}}{C^2} \;=\; \widehat{\operatorname{Var}}(g_1) - \sum_{j=0}^{2} w_j \hat{h}_{g_1}(\rho_j) + O_{L^2}(C^{-1}).
+\]
+Because the three pairs $(S^{(j)}, S'^{(j)})$ at $j=0,1,2$ are drawn independently in each superblock, the paired cross-products $\hat{h}_{g_1}(\rho_j)$ are mutually independent across $j$, and conditional on the endpoints $\bar{Y}$ they retain irreducible variance $\operatorname{Var}(Z_j)/M > 0$ (for example, at $\rho_0 = 0$, $S^{(0)}$ and $S'^{(0)}$ are independent, so $\operatorname{Var}(g_1(S^{(0)}) g_1(S'^{(0)})) = (\mathbb{E}[g_1^2])^2 = 1$). Since $\sum_j w_j \rho_j = 1$ implies $\|w\|_2^2 \ge 1/\sum_j \rho_j^2 > 0$, the leading $C^4/M$ coefficient is strictly positive whenever $\sum_j w_j^2 \operatorname{Var}(Z_j) > 0$. By contrast, we note transparently that on arbitrary-degree functions our single-scale estimator $\hat{Q}/c$ retains a persistent $1/17$ worst-case spectral interval as $B \to \infty$, whereas multi-node stability deconvolution trades this deterministic spectral bias for severe $O(W_1^2/B)$ and Vandermonde variance amplification.
+\end{proof}

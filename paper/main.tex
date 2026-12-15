@@ -1,0 +1,224 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage[round]{natbib}
+\usepackage{microtype}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{How Much Can Additive Data Attribution Ever Explain?\\
+Minimax Slice-Exchange Experiments Under Stochastic Retraining}
+
+\author{Hugo Gobato Souto}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Training-data attribution (TDA) methods such as linear datamodels, TRAK, influence functions, and Data Shapley approximate model behavior as an additive sum of contributions from training units. Before committing tens of thousands of retrainings to fit an additive or nonlinear surrogate, practitioners need a cheap diagnostic that separates three sources of prediction variance across random size-$k$ training subsets: explainable additive signal ($W_1$), irreducible non-additive data interactions ($R_*$), and stochastic retraining noise ($\sigma^2$). We develop a dimension-free, replicate-debiased experimental framework natively on the fixed-size Boolean slice $J(d, k)$ using second-order exchange contrasts that annihilate all additive functions pointwise. On the theoretical side, we establish an exact Johnson-scheme spectral decomposition and prove a sharp asymptotic minimax lower bound of $1/17 \approx 5.88\%$ on worst-case relative spectral distortion over all nonnegative mixtures of four-corner slice exchanges for $k/d \in [1/4, 1/2]$. We show that this exact minimax limit is attained simultaneously by a closed-form deterministic swap scale $s^* = \min(\lfloor k/2 \rfloor, \operatorname{round}(\tfrac{2}{3} k (1 - k/d)))$ and by an i.i.d.\ matched-pair randomization using the same universal probability $u^*(p) = \min(1/2, \tfrac{2}{3}(1-p))$. For pure detection without point calibration, we pair minimax quartets with higher-order $2^q$ embedded Walsh cubes that raise contrast density per model evaluation from $0.25$ ($q=2$) to $0.6875$ ($q=4$). Across $1{,}079{,}000$ simulated trials, our estimator maintains valid Type-I calibration, scales invariantly to $d = 50{,}000$, and avoids the $O(W_1^2/B)$ variance blow-up of two-point noise-stability estimators. On CIFAR-10, across roughly $14{,}000$ frozen-feature probes and $2{,}040$ end-to-end ResNet-9 trainings ($d = 50{,}000$, $B \approx 512$), our minimax quartet audit achieves $60\times$ to $172\times$ lower variance than an equal-budget, replicate-debiased adaptation of \citet{saunshi2023understanding}, predicts oracle linear-datamodel error on held-out subsets with Spearman $\rho = 0.694$ ($p = 5.2 \times 10^{-30}$), and reveals that $87.2\%$ of individual-example ResNet-9 variance is irreducible SGD noise while genuine non-additivity concentrates sharply at the decision boundary ($3.3\times$ higher $R_*$ on the hardest margin decile, $p = 0.013$, $R_{\mathrm{add}}^2 = 0.920$ with $95\%$ CI $[0.842, 0.989]$).
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Training-data attribution (TDA) seeks to trace a trained model's behavior on a test example back to individual training examples or data groups. Leading scalable frameworks, including linear datamodels \citep{ilyas2022datamodels}, TRAK \citep{park2023trak}, influence functions \citep{bae2022influence}, and game-theoretic valuations such as Data Banzhaf \citep{wang2023databanzhaf}, summarize training-set dependence through an additive linear score $a + \sum_{j \in S} b_j$ over the included training subset $S$. Recent work shows that higher-order data synergies, redundancies, and threshold interactions can degrade linear surrogates and motivates nonlinear alternatives such as Tensor Network Datamodels \citep{heidari2026tensor} and second-order group influence approximations \citep{heo2026group}. Yet fitting either a full linear datamodel or a nonlinear surrogate requires massive retraining compute, often hundreds of thousands of models on vision benchmarks. When a fitted linear datamodel attains poor held-out $R^2$ on a test point, practitioners face an immediate triage question: does the failure stem from stochastic retraining noise ($\sigma^2$), finite-sample estimation error in $\hat{b}$, or fundamental non-additivity ($R_*$) that no additive attribution method can ever explain?
+
+Formally, let $[d] = \{1, \dots, d\}$ index $d$ disjoint training units (individual training examples when $d = N$, or declared semantic groups), and let $S \sim \mathrm{Unif}(\binom{[d]}{k})$ denote a uniformly random training subset of fixed size $k$. For a fixed test example and scalar output metric (such as correct-class logit margin), a stochastic training run on subset $S$ yields $Y(S) = f(S) + \varepsilon(S)$, where $f(S) = \mathbb{E}[Y(S) \mid S]$ averages over training randomness and $\varepsilon(S)$ has zero mean and possibly subset-dependent variance $\sigma^2(S) = \operatorname{Var}(Y(S) \mid S)$. The fundamental ceiling of additive data attribution on the slice $\binom{[d]}{k}$ is governed by the irreducible non-additive variance
+\begin{equation}
+\label{eq:r_star_def}
+R_* \;=\; \inf_{a \in \mathbb{R},\; b \in \mathbb{R}^d} \mathbb{E}_{S \sim \mathrm{Unif}(\binom{[d]}{k})}\!\left[\left(f(S) - a - \sum_{j \in S} b_j\right)^2\right],
+\end{equation}
+and, whenever the systematic variance $V = \operatorname{Var}(f(S))$ is positive, by the additive explanation ceiling $R_{\mathrm{add}}^2 = 1 - R_* / V$. Together with the additive variance $W_1 = V - R_*$, total prediction variance splits cleanly into three components: $\operatorname{Var}(Y(S)) = W_1 + R_* + \sigma^2$.
+
+Estimating $R_*$ without fitting $d$ parameters was pioneered in TDA by \citet{saunshi2023understanding}, who estimated two-point noise stability $h(\rho) = \mathbb{E}[f(S)f(S')]$ across correlated subsets and inverted a Vandermonde polynomial to extract the degree-$\ge 2$ residual. However, because two-point correlations do not cancel the additive component $W_1$, main-effect variance leaks catastrophically into the residual estimator, forcing $36{,}000$ CIFAR-10 model trainings in their empirical audit and yielding negative estimates and near-null statistical power at practical budgets of $B \approx 512$ models. Conversely, classical regression lack-of-fit tests (OLS-LOF) are exact when $B > 2d$, but become algebraically infeasible whenever $d$ exceeds $B/2$, ruling out realistic individual-example audits at $d = 50{,}000$.
+
+We resolve this bottleneck by designing structured, replicate-debiased second-order exchange contrasts natively on the fixed-size Boolean slice $J(d, k)$. Each block samples a base subset $S$ and exchanges two disjoint $s$-element blocks $A_1, A_2 \subset S$ with disjoint $B_1, B_2 \subset S^c$ to form four equal-size subsets $(S, S_1, S_2, S_{12})$. Because every additive function cancels identically in the alternating sum $D = Y(S) - Y(S_1) - Y(S_2) + Y(S_{12})$, the estimator is strictly invariant to arbitrarily large intercepts $a$ and linear weights $b$, while cross-products across $R \ge 2$ independent training replicates eliminate heteroscedastic retraining noise bias exactly.
+
+Our contributions are fourfold. First, using the Eberlein polynomial spectrum of the Johnson scheme \citep{filmus2016orthogonal}, we derive the exact spectral weights of arbitrary four-corner slice exchanges and prove a sharp asymptotic minimax lower bound of $1/17 \approx 5.88\%$ on worst-case relative spectral distortion over all nonnegative mixtures of four-corner designs for $p = k/d \in [1/4, 1/2]$ (Theorem~\ref{thm:minimax}). We prove that this exact $1/17$ limit is attained by a closed-form deterministic swap size $s^* = \min(\lfloor k/2 \rfloor, \operatorname{round}(\tfrac{2}{3} k(1-p)))$ and equivalently by an i.i.d.\ matched-pair randomization with the same universal probability $u^*(p) = \min(1/2, \tfrac{2}{3}(1-p))$, unifying deterministic and randomized exchange experiments. Second, we clarify the separation between quantitative $R_*$ estimation and pure non-additivity detection: while minimax quartets ($q=2$) yield tightly calibrated $\pm 5.88\%$ estimates of $R_*$, higher-order $2^q$ embedded Walsh cubes (Proposition~\ref{prop:degeneracy_cubes}) increase contrast density per evaluation from $0.25$ to $0.6875$ ($q=4$) and cut pure detection budgets by roughly $2\times$ in noisy regimes. Third, we establish exact finite-sample unbiasedness, exact variance, sub-exponential concentration, joint asymptotic normality for the three-way decomposition $(W_1, R_*, \sigma^2)$, an explicit rare-event kurtosis boundary (Theorem~\ref{thm:inference}), and a formal $O(W_1^2/B)$ variance separation against two-point noise-stability estimators (Proposition~\ref{prop:saunshi_sep}). Fourth, we validate the framework across $1{,}079{,}000$ synthetic trials and a large-scale CIFAR-10 study comprising roughly $14{,}000$ frozen-feature probes and $2{,}040$ end-to-end ResNet-9 models, demonstrating $60\times$ to $172\times$ variance reduction over equal-budget tuned \citet{saunshi2023understanding} and quantifying how SGD stochasticity, test-example margin, output parameterization, and attribution granularity govern the limits of additive TDA.
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Training-data attribution and non-additivity.}
+Linear datamodels \citep{ilyas2022datamodels} regress model margins on subset indicators using $300{,}000$ to $1.5$ million i.i.d.\ trainings on CIFAR-10, while TRAK \citep{park2023trak} and influence functions \citep{bae2022influence} approximate additive scores via linearized gradients. \citet{saunshi2023understanding} first asked how to estimate the optimal linear datamodel residual $B_{\ge 2}$ without fitting $d$ weights, proposing two-point noise stability on product cubes and Vandermonde inversion. Our work solves the exact main-effect leakage bottleneck of two-point stability natively on the fixed-size slice $J(d, k)$. Higher-order attribution methods, including Faith-Shap \citep{tsai2023faithshap}, Tensor Network Datamodels \citep{heidari2026tensor}, and second-order group influence \citep{heo2026group}, target explicit interaction parameters at $O(d^2)$ or surrogate-fitting cost; our $O(1)$-budget audit acts as a lightweight pre-fit screen deciding when such methods are warranted.
+
+\paragraph{Property testing and functional ANOVA.}
+Alternating four-corner block contrasts appear on independent product spaces in direct-sum and variable-partition testing \citep{bogdanov2020learning,bogdanov2021directsum} and in generalized Sobol superset importance measures \citep{liu2006estimating,owen2013variance}, while replicated Monte Carlo debiasing is well studied for noisy computer experiments on product domains \citep{tissot2015randomized}. On the balanced Boolean slice, \citet{amireddy2026lowdegree} embed random matching cubes for noiseless Hamming-distance low-degree testing over Abelian groups. Our contribution adapts matching-cube contrasts to quantitative $L^2$ variance decomposition under heteroscedastic retraining noise on arbitrary slices $J(d, k)$, derives the exact $1/17$ minimax spectral optimality of $u^*(p)$ across all nonlinear degrees simultaneously (versus the suboptimal $(1/4, 1/4, 1/2)$ product-resampling law of \citet{bogdanov2021directsum}), and characterizes the tradeoff between minimax $q=2$ estimation and $2^q$-cube detection.
+
+\section{Methodology: Minimax Slice-Exchange Audits and $2^q$ Detection Cubes}
+\label{sec:method}
+
+Let $2 \le k \le d/2$ (for $k > d/2$, apply the construction to the complement $S^c$) and define the slice fraction $p = k/d \in (0, 1/2]$ and effective radius $t = k(1-p)$.
+
+\paragraph{Minimax quartet design for quantitative estimation.}
+Given a total retraining budget $B$ and replicate count $R \ge 2$, we allocate $M = \lfloor B / (4R) \rfloor$ independent exchange quartets. In quartet $m \in \{1, \dots, M\}$, we draw a uniform permutation of $[d]$, let $S_{m,0}$ be the first $k$ indices, partition the first $2s$ indices of $S_{m,0}$ into disjoint blocks $A_1, A_2$ of size $s$, and partition the first $2s$ indices of $S_{m,0}^c$ into disjoint blocks $B_1, B_2$ of size $s$. Toggling each swap independently produces four subsets of exact size $k$: $S_{m,0}$, $S_{m,1} = (S_{m,0} \setminus A_1) \cup B_1$, $S_{m,2} = (S_{m,0} \setminus A_2) \cup B_2$, and $S_{m,3} = (S_{m,0} \setminus (A_1 \cup A_2)) \cup (B_1 \cup B_2)$. We choose $s$ by exact finite-grid minimax search around the closed-form asymptotic optimum $s^* = \min(\lfloor k/2 \rfloor, \operatorname{round}(\tfrac{2}{3} t))$, which minimizes spectral distortion $\delta = (H - L)/(H + L)$ over $\ell \in \{2, \dots, k\}$ in less than $10$ milliseconds even at $d = 50{,}000$ via the three-term Eberlein recurrence. Equivalently, one may draw $k$ matched pairs between $S_{m,0}$ and $S_{m,0}^c$ and independently assign each pair to direction $1$, direction $2$, or frozen with probabilities $(u^*(p), u^*(p), 1 - 2u^*(p))$, where $u^*(p) = \min(1/2, \tfrac{2}{3}(1-p))$; Theorem~\ref{thm:minimax} proves both attain the exact same asymptotic minimax distortion of $1/17$.
+
+\paragraph{Replicate-debiased three-way decomposition and inference.}
+For each vertex $v \in \{0, 1, 2, 3\}$ of quartet $m$, we execute $R \ge 2$ conditionally independent training runs (fresh random seeds, shuffles, and initializations) and evaluate all $T$ target test examples simultaneously in a single forward pass per trained model, amortizing the $B$ trainings across the entire test set. Let $D_m^{(r)} = Y_{m,0}^{(r)} - Y_{m,1}^{(r)} - Y_{m,2}^{(r)} + Y_{m,3}^{(r)}$. Using the within-quartet U-statistic $q_m = \bar{D}_m^2 - s_{D,m}^2 / R$ and averaging across blocks yields $\hat{Q} = \frac{1}{M}\sum_{m=1}^{M} q_m$, the midpoint calibrated estimator $\hat{R}_* = \hat{Q} / c$ where $c = (L + H)/2$, and the sharp spectral sandwich $[\hat{Q}/H, \hat{Q}/L]$. From the exact same $4MR$ trainings, we compute the unbiased noise variance $\hat{\sigma}^2 = \frac{1}{4M} \sum_{m,v} s_{Y,m,v}^2$ and the cross-quartet unbiased systematic variance $\widehat{\operatorname{Var}}(f) = \frac{1}{4M}\sum_{m,v} U(Y_{m,v}) - \frac{1}{M(M-1)}\sum_{m \ne n} \bar{Y}_m \bar{Y}_n$, completing the decomposition $\hat{W}_1 = \widehat{\operatorname{Var}}(f) - \hat{R}_*$ and the additive ceiling $\hat{R}_{\mathrm{add}}^2 = 1 - \hat{R}_*/\widehat{\operatorname{Var}}(f)$.
+
+For hypothesis testing of $H_0: R_* = 0$ under homoscedastic Gaussian noise, we use the exact pooled $F$-statistic $F = \bigl[R \sum_m \bar{D}_m^2 / (4M)\bigr] / \hat{\sigma}^2 \sim F_{M,\, 4M(R-1)}$ under $H_0$; under heavy-tailed or heteroscedastic symmetric noise, we use a split-replicate block sign-randomization test. For confidence intervals on $R_*$ and $R_{\mathrm{add}}^2$, we combine block-level sampling limits $(l, h)$ (via Student-$t$ when $M \ge 16$, or studentized percentile-$t$ bootstrap at small $M$) with the spectral endpoints to form $[l/H, \max(0, h)/L]$, and apply Fieller's ratio interval for $R_{\mathrm{add}}^2$ after screening near-constant test points ($\widehat{\operatorname{Var}}(f) \le 2\,\mathrm{SE}(\widehat{\operatorname{Var}}(f))$). We do not clip negative point estimates $\hat{R}_*$ before averaging or testing, preserving exact unbiasedness. Based on our Phase-4 ablations (Section~\ref{sec:sim}), we recommend fixing $R \in \{4, 6\}$ subject to $M \ge 16$ rather than spending budget on a discarded two-stage pilot.
+
+\paragraph{Complementary $2^q$ Walsh cubes for pure detection.}
+When the practitioner's sole goal is rapid binary screening of whether any non-additivity exists ($H_0: R_* = 0$) before committing to quantitative calibration, we partition $k$ matched pairs evenly across $q \in \{3, 4, 5\}$ binary switches and evaluate all $V = 2^q$ vertices with $R$ replicates per vertex. Projecting vertex means onto the $2^q - q - 1$ orthonormal Walsh rows of order $\ge 2$ annihilates every additive function identically and yields a pooled exact $F$-test with $M(2^q - q - 1)$ numerator degrees of freedom.
+
+\input{../theory/proofs_main.tex}
+
+\section{Simulation Study}
+\label{sec:sim}
+
+We evaluate the framework across a preregistered ten-scenario synthetic benchmark on $J(d, k)$ comprising $1{,}079{,}000$ direct noisy trials ($1{,}079$ cells $\times 1{,}000$ replications) and $14{,}184$ conditional Gaussian power evaluations across $72$ primary settings crossing $d \in \{64, 128, 1024\}$, $p \in \{1/4, 1/2\}$, $\sigma^2 \in \{0.05, 0.25, 0.50\}$, and four interaction families normalized to $R_* = 0.10$ and $V = 1.0$: diffuse degree-$2$ (many disjoint pair products), sparse degree-$2$ ($10$ pair products), pure degree-$3$ (many disjoint triple products), and an $8$-coordinate threshold interaction. Every comparator operates under a strict oracle call cap $B$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig_sim_power.png}
+\caption{Conditional Gaussian detection power ($\alpha = 0.05$, $d = 128$, $k = 64$, $R_* = 0.10$, $\sigma^2 = 0.25$, $R = 4$) comparing deterministic minimax exchanges (\texttt{Opt}), i.i.d.\ minimax randomization (\texttt{Thirds}), and the published product-resampling law (\texttt{Resample}: $1/4, 1/4, 1/2$). Both minimax designs attain the $1/17$ spectral limit and closely track each other, while outperforming product resampling across all four families.}
+\label{fig:sim_power}
+\end{figure}
+
+\paragraph{Detection power, baseline separation, and unification of fixed vs.\ randomized minimax scales.}
+Table~\ref{tab:sim_main} and Figures~\ref{fig:sim_power} and~\ref{fig:sim_ablations} summarize the core simulation comparison. Against the centered, replicate-debiased slice adaptation of \citet{saunshi2023understanding} (even across an oracle sensitivity grid of $\rho \in \{0.0625, 0.125, 0.1875, 0.25, 0.375\}$), our minimax quartet achieves $>80\%$ power at $B = 216$ to $240$ calls (RMSE $0.065$, absolute relative bias $\le 4.1\%$), whereas \texttt{SaunshiTuned} never exceeds $8.7\%$ rejection even at $B = 1{,}024$ (RMSE $0.84$ to $15.5$), confirming Proposition~\ref{prop:saunshi_sep}. Against the published $(1/4, 1/4, 1/2)$ random-cube resampling law (\texttt{Resample}) of \citet{bogdanov2021directsum} and \citet{amireddy2026lowdegree}, exact fine-grid $80\%$-power budget ratios $\mathrm{B}_{80}(\texttt{Resample})/\mathrm{B}_{80}(\texttt{Opt})$ exceed $2.0\times$ in $47$ of $72$ settings (median $2.43\times$; $35$ of $36$ settings at $p = 1/4$, reaching $7.2\times$ on quadratic families; at $p = 1/2, \sigma^2 = 0.25$: $2.10\times$ to $2.33\times$ on diffuse and sparse quadratics and $1.20\times$ to $1.33\times$ on cubic and threshold). As predicted by Theorem~\ref{thm:minimax}, replacing deterministic $s^*$ with i.i.d.\ randomization using the same optimal fraction $u^*(p)$ (\texttt{Thirds} at $p=1/2$, \texttt{Split} at $p=1/4$) achieves nearly identical performance (median cost ratio $1.00$, max $1.238$, or at most $19.2\%$ savings for deterministic $s^*$), whereas using $u = 1/3$ indiscriminately at $p = 1/4$ degrades power by $1.4\times$ to $3.0\times$.
+
+\begin{table}[t]
+\centering
+\caption{Direct noisy simulation results on $J(128, 64)$ ($V = 1.0$, $R_* = 0.10$, $\sigma^2 = 0.25$, $1{,}000$ trials per cell) and exact fine-grid $80\%$-power budgets $\mathrm{B}_{80}$ across four interaction families. Student-$t$ $95\%$ coverage requires the $M \ge 16$ guardrail (e.g., $B = 256, R = 2$ or $B = 512, R = 4$); at $M = 10$ ($B = 256, R = 6$), percentile-$t$ bootstrap restores coverage to $92.3\%$.}
+\label{tab:sim_main}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Method & Diffuse Deg-2 & Sparse Deg-2 & Pure Deg-3 & Threshold & Null FPR & Median RMSE ($B=256$) \\
+\midrule
+\multicolumn{7}{l}{\emph{Exact fine-grid budget $\mathrm{B}_{80}$ for $80\%$ power (best fixed $R \in \{2,4,6\}$, $d=128, k=64, \sigma^2=0.25$)}} \\
+\texttt{OptContrast} ($s^*=22$) & 216 & 240 & 240 & 216 & 0.033--0.067 & 0.065 \\
+\texttt{Thirds} (i.i.d.\ $u^*=1/3$) & 240 & 240 & 264 & 240 & 0.042--0.065 & 0.065 \\
+\texttt{Cube4} ($2^4$ detection) & \textbf{96} & \textbf{96} & 256 & \textbf{96} & 0.050 & N/A \\
+\texttt{Cube5} ($2^5$ detection) & 128 & 128 & \textbf{192} & 128 & 0.050 & N/A \\
+\texttt{Resample} ($1/4, 1/4, 1/2$) & 504 & 504 & 288 & 288 & 0.050 & N/A \\
+\texttt{SeedContrast} ($s=k/4$) & 512 & 512 & 512 & 512 & 0.050 & 0.088 \\
+\texttt{CompHalf} ($s=k/2$) & 128 & 128 & $\infty$ (5\%) & 256 & 0.050 & $\infty$ (odd blind) \\
+\texttt{SingleSwap} ($s=1$) & $>2048$ & $>2048$ & $>2048$ & $>2048$ & 0.050 & $>1.0$ \\
+\texttt{SaunshiTuned} ($\rho=0.25$) & $>1024$ (6.8\%) & $>1024$ (7.0\%) & $>1024$ (6.7\%) & $>1024$ (5.6\%) & 0.038--0.070 & 2.61 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig_sim_ablations.png}
+\caption{Mechanism ablations at $B = 256$ ($d = 128, k = 64, \sigma^2 = 0.25, R_* = 0.10$, $1{,}000$ direct noisy trials per cell with $95\%$ Wilson intervals). Minimax quartets (\texttt{Fixed}, \texttt{Thirds}) outperform quarter-swaps ($s=k/4$), single-swaps ($s=1$), discarded-pilot allocation, and covariance-fit (\texttt{SaunshiTuned}), while avoiding the cubic blind spot of complementary halves.}
+\label{fig:sim_ablations}
+\end{figure}
+
+\paragraph{Two-tier detection, ablations, coverage guardrails, and honest failure boundaries.}
+Four further simulation findings shape our methodological recommendations. First, embedded $2^q$ Walsh cubes (\texttt{Cube4}, \texttt{Cube5}) cut pure detection budgets dramatically on diffuse, sparse, and threshold families ($96$ to $128$ calls vs.\ $216$ to $240$ for \texttt{OptContrast}), with \texttt{Cube5} also reaching $192$ calls on cubics, validating our two-tier recommendation to use $2^q$ cubes for binary screening and minimax quartets for calibrated $R_*$ estimation. Second, discarding $15\%$ of a small budget on a two-stage adaptive pilot reduced power ($67.9\%$ to $69.6\%$ at $B = 256$ vs.\ $79.8\%$ to $81.6\%$ for fixed $R = 4$), so we discard adaptive pilot splitting in favor of fixed $R \in \{4, 6\}$. Third, Figure~\ref{fig:sim_crossover} maps the exact regression crossover: \texttt{OLS-LOF} slightly beats quartets when $d \ll B/2$ ($92.1\%$ vs.\ $87.7\%$ at $d = 32, B = 256$), becomes algebraically infeasible once $B \le 2d$, and cannot operate at $d = 50{,}000$, where \texttt{OptContrast} preserves $95.6\%$ power at $B = 512$ (matching $96.8\%$ at $d = 128$). Fourth, inference calibration requires respecting the $M \ge 16$ block floor: at $B = 256, R = 2$ ($M = 32$) and $B = 512, R = 4$ ($M = 32$), Student-$t$ $95\%$ intervals cover at $95.1\%$ to $95.9\%$ and $92.0\%$ to $94.1\%$, whereas violating the floor at $B = 256, R = 6$ ($M = 10$) drops Student-$t$ coverage to $86.7\%$ to $89.1\%$ (restored to $92.1\%$ to $92.3\%$ by studentized percentile-$t$ bootstrap). Under the adversarial 8-way AND/OR rare-event stress tests, observed power was $14.4\%$ and $14.7\%$ at $M = 10$, matching the exact $15.57\%$ ceiling proved in Theorem~\ref{thm:inference}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{../figures/fig_sim_crossover.png}
+\caption{Exact crossover boundary between minimax quartets ($R = 4$) and replicate-debiased OLS lack-of-fit ($R = 2$) on $10\%$ diffuse quadratic signals ($\sigma^2 = 0.25$). Regression gains $1.3$ to $4.3$ percentage points when $B > 2d$, but becomes infeasible once $B \le 2d$, while quartets scale invariantly to $d = 50{,}000$.}
+\label{fig:sim_crossover}
+\end{figure}
+
+\section{Applied Study on CIFAR-10: Frozen-Feature Probes and End-to-End ResNet-9}
+\label{sec:cifar}
+
+We test whether our audit survives realistic neural-network training noise and produces actionable TDA diagnostics on CIFAR-10 ($50{,}000$ train, $10{,}000$ test images). Before inspecting any contrast outputs, we trained a single independent reference 2-layer MLP on $25{,}000$ frozen ResNet-18 embeddings ($112 \times 112$, $512$-d, $84.1\%$ test accuracy) and froze $200$ stratified test points ($20$ uniformly per margin decile). We also partitioned the $50{,}000$ training images into $128$ visually coherent within-class clusters via $k$-means to compare semantic-group granularity ($d = 128$) against individual-example granularity ($d = 50{,}000$). Every trained model is evaluated on all target test points in a single forward pass, recording correct-class logit margin \citep{ilyas2022datamodels}, cross-entropy loss, and correct-class softmax probability.
+
+\subsection{Frozen-Feature Controlled Ladder and External Oracle Validation}
+We first evaluate roughly $14{,}000$ frozen-feature probes spanning an exact synthetic additive placebo, an SGD linear probe, a clean 2-layer ReLU MLP, and a high-capacity 3-layer MLP trained with $15\%$ label noise. On the exact additive placebo ($R_* = 0, \sigma^2 = 0.25, d = 128, B = 512$), \texttt{OptContrast} attains empirical FPR $6.0\%$ (mean $\hat{R}_* = -0.0002$, median $\hat{R}_{\mathrm{add}}^2 = 1.001$, $0.0\%$ BH-FDR detections at $q \le 0.10$) and \texttt{Cube4} attains $5.5\%$ FPR, confirming calibration on real image features.
+
+\begin{table}[t]
+\centering
+\caption{CIFAR-10 frozen-feature probes ($200$ stratified test points) and end-to-end ResNet-9 ($10{,}000$ test points) at equal budget $B \approx 512$ (correct-class logit margin). \texttt{OptContrast} and \texttt{Cube4} dramatically outperform equal-budget \texttt{SaunshiTuned} ($\rho = 0.25$), and cleanly separate granularity, SGD noise, and model nonlinearity.}
+\label{tab:cifar_summary}
+\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Task ($d, k$) & Med.\ $\hat{W}_1$ & Med.\ $\hat{R}_*$ & Med.\ $\hat{\sigma}^2$ & Med.\ $\hat{R}_{\mathrm{add}}^2$ & \texttt{Opt} Det. & \texttt{Cube4} Det. & \texttt{Saunshi} Det. \\
+\midrule
+Placebo Additive ($128, 64$) & 0.999 & $-0.001$ & 0.249 & 1.001 & 6.0\% & 5.5\% & N/A \\
+Group SGD Linear ($128, 64$) & 3.639 & 0.645 & 0.020 & 0.841 & \textbf{100.0\%} & \textbf{100.0\%} & 5.0\% \\
+Group Clean MLP ($128, 64$) & 7.563 & 1.441 & 0.843 & 0.825 & \textbf{100.0\%} & \textbf{100.0\%} & 8.5\% \\
+Group Noisy MLP ($128, 64$) & 5.457 & 1.258 & 5.261 & 0.799 & 78.0\% & \textbf{96.0\%} & 4.0\% \\
+Group MLP, $p=0.25$ ($128, 32$) & 22.85 & 7.129 & 0.657 & 0.750 & \textbf{100.0\%} & N/A & N/A \\
+Example SGD Linear ($50\text{k}, 25\text{k}$) & 0.408 & 0.023 & 0.014 & 0.949 & \textbf{100.0\%} & N/A & N/A \\
+Example Clean MLP ($50\text{k}, 25\text{k}$) & 0.874 & 0.057 & 0.865 & 0.941 & 31.0\% & \textbf{64.5\%} & 6.0\% \\
+ResNet-9 All 10k ($50\text{k}, 25\text{k}$)\textsuperscript{$\dagger$} & 0.146 & 0.010 & 1.065 & 0.936 & 7.1\% & \textbf{8.5\%} & 4.4\% \\
+\bottomrule
+\multicolumn{8}{@{}l}{\footnotesize \textsuperscript{$\dagger$}ResNet-9 row reports dataset means across all $10{,}000$ CIFAR-10 test images and aggregate $\hat{R}_{\mathrm{add}}^2 = 1 - \bar{R}_*/\overline{\mathrm{Var}}(f)$.}
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:cifar_summary} reveals a crisp progression across both model complexity and granularity. At semantic-group granularity ($d = 128$), removing coherent visual sub-populations creates substantial non-additivity ($\hat{R}_{\mathrm{add}}^2$ declines monotonically from $0.841$ on SGD linear to $0.825$ on clean MLP, $0.799$ under $15\%$ label noise, and $0.750$ on the smaller $p = 0.25$ slice). At equal budget $B \approx 512$, \texttt{OptContrast} detects non-additivity on $78.0\%$ to $100.0\%$ of test points ($0.0\%$ to $1.5\%$ negative estimates) and \texttt{Cube4} detects $96.0\%$ to $100.0\%$ (rising from $31.0\%$ to $64.5\%$ on example-level MLPs at $d = 50{,}000$), whereas \texttt{SaunshiTuned} collapses to $4.0\%$ to $8.5\%$ detection with $44.5\%$ to $51.0\%$ negative estimates.
+
+To validate that our upfront $B = 512$ audit tracks real datamodel behavior, we fitted oracle LOOCV Ridge linear datamodels and degree-$3$ polynomial kernel-ridge datamodels on $1{,}200$ independent $d = 128$ masks and evaluated both via replicate cross-product debiasing on $400$ held-out masks ($2{,}000$ oracle trainings per model family). As shown in Figure~\ref{fig:app_gain}, upfront $\hat{R}_*$ strongly predicts true oracle linear-datamodel residual MSE (Spearman $\rho = 0.694$, $p = 5.2 \times 10^{-30}$ on clean MLP; $\rho = 0.501$, $p = 4.1 \times 10^{-14}$ on label-noise MLP), upfront $\hat{R}_{\mathrm{add}}^2$ predicts and upper-bounds realized linear-datamodel $R_{\mathrm{lin}}^2$ ($\rho = 0.586$, $p = 7.6 \times 10^{-20}$; mean $0.825$ vs.\ $0.779$, median ratio $\hat{R}_*/\mathrm{MSE}_{\mathrm{lin}} = 0.766$), and the upfront non-additive share $1 - \hat{R}_{\mathrm{add}}^2$ correlates positively with realized nonlinear-over-linear $R^2$ gain ($\rho = 0.420$, $p = 6.1 \times 10^{-10}$, even though the dense degree-$3$ kernel slightly underperformed per-target LOOCV Ridge on average at $n = 1{,}200$ due to finite-sample variance).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\linewidth]{../figures/fig_app_gain.png}
+\caption{External oracle validation on CIFAR-10 frozen-feature MLP ($d = 128$, $1{,}200$ train masks + $400$ replicated held-out masks). Upfront $B = 512$ minimax estimates strongly predict true oracle linear-datamodel MSE (Panel A, $\rho = 0.694$), upper-bound realized linear-datamodel $R^2$ (Panel B, $\rho = 0.586$), and track nonlinear-over-linear $R^2$ gain (Panel C, $\rho = 0.420$).}
+\label{fig:app_gain}
+\end{figure}
+
+\subsection{End-to-End CIFAR-10 ResNet-9 Audit ($2{,}040$ Models)}
+We next trained $2{,}040$ end-to-end CIFAR-10 ResNet-9 models from scratch ($d = 50{,}000$, $15$ epochs, OneCycleLR, standard crop/flip augmentation) across five complete designs: main \texttt{OptContrast} ($p = 0.5$, $M = 32, R = 4$, $B = 512$, mean test accuracy $85.25\%$), equal-budget \texttt{SaunshiTuned} ($\rho = 0.25$, $M = 42, R = 2$, $B = 504$, $85.26\%$), \texttt{Cube4} ($M = 8, R = 4$, $B = 512$, $85.32\%$), fixed-initialization sensitivity \texttt{OptContrast} ($\theta_0$ fixed across all runs, $M = 16, R = 4$, $B = 256$, $86.20\%$), and quarter-slice sensitivity ($p = 0.25$, $M = 16, R = 4$, $B = 256$, $68.38\%$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\linewidth]{../figures/fig_app_decomp.png}
+\caption{Exact three-way variance decomposition $\operatorname{Var}(Y) = W_1 + R_* + \sigma^2$ across margin deciles on CIFAR-10 ($B = 512$). Panel A: semantic-group MLP ($d = 128$) is dominated by systematic variance ($W_1 + R_*$) with substantial non-additivity ($\hat{R}_{\mathrm{add}}^2 = 0.825$). Panel B: individual-example ResNet-9 ($d = 50{,}000$, all $10{,}000$ test points) is dominated by SGD stochasticity ($87.2\%$ of total variance). Panel C: zooming into ResNet-9 $\hat{R}_*$ with exact quartet-clustered $95\%$ CIs reveals $3.3\times$ higher non-additivity at the decision boundary (Decile 1, $p = 0.013$, $\hat{R}_{\mathrm{add}}^2 = 0.920$ $[0.842, 0.989]$).}
+\label{fig:app_decomp}
+\end{figure}
+
+\paragraph{Three-way decomposition and margin-decile mechanism.}
+Evaluating all $10{,}000$ CIFAR-10 test images yields two sharp findings (Figure~\ref{fig:app_decomp}). First, at individual-example granularity ($d = 50{,}000$), irreducible SGD noise dominates total prediction variance: $\hat{\sigma}^2 = 1.0649$ accounts for $87.2\%$ of total variance, versus systematic training-subset variance $\widehat{\operatorname{Var}}(f) = 0.1556$ ($12.8\%$). Within the systematic component, ResNet-9 is remarkably close to additive overall ($\hat{W}_1 = 0.1455$, $\hat{R}_* = 0.0100$, aggregate $\hat{R}_{\mathrm{add}}^2 = 0.9356$). Second, computing exact quartet-clustered inference across the $M = 32$ independent quartets (requiring zero independence assumption across test images) replicates and explains the margin trend of \citet{ilyas2022datamodels} and \citet{saunshi2023understanding}: non-additive variance peaks sharply on the hardest decision-boundary images. On Decile~0 ($1{,}000$ lowest-margin test points, mean margin $-1.60$), $\hat{R}_* = 0.0159$ with $95\%$ spectral-plus-sampling CI $[0.0019, 0.0317]$ ($p = 0.0133$) and $\hat{R}_{\mathrm{add}}^2 = 0.9197$ ($95\%$ CI $[0.8416, 0.9890]$, width $0.1474$); across the hardest three deciles ($3{,}000$ points), $\hat{R}_* = 0.0160$ ($p = 0.0449$, $\hat{R}_{\mathrm{add}}^2 = 0.9193$). By contrast, on the three easiest deciles (Deciles~7--9, mean margin $+4.72$ to $+6.41$), $\hat{R}_*$ falls $3.1\times$ to $0.0052$ ($p = 0.328$, $\hat{R}_{\mathrm{add}}^2 = 0.9485$). Practically, this tells TDA practitioners that on individual CIFAR-10 examples, single-run linear datamodel error is overwhelmingly SGD variance rather than non-additivity; averaging more training seeds pays far larger dividends than switching to nonlinear datamodels except on the hardest boundary deciles, whereas semantic-group attribution ($d = 128$) exhibits large, universal non-additivity.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{../figures/fig_app_saunshi.png}
+\caption{Equal-budget ($B \approx 512$) empirical comparison against \citet{saunshi2023understanding} (\texttt{SaunshiTuned}, $\rho = 0.25$) and \texttt{Cube4} across CIFAR-10 probes and ResNet-9. Panel A: detection rates at $\alpha = 0.05$. Panel B: distribution of $\hat{R}_*$ across all $10{,}000$ CIFAR-10 test points on ResNet-9; \texttt{OptContrast} ($\mathrm{std} = 0.087$) achieves $172\times$ lower per-point variance than \texttt{SaunshiTuned} ($\mathrm{std} = 1.146$).}
+\label{fig:app_saunshi}
+\end{figure}
+
+\paragraph{Variance reduction over \citet{saunshi2023understanding} on ResNet-9.}
+At equal retraining budget ($B = 512$ vs.\ $B = 504$), Figure~\ref{fig:app_saunshi} shows a dramatic stability gap across all $10{,}000$ CIFAR-10 test points. Per-point standard deviation of $\hat{R}_*$ is $0.0874$ for \texttt{OptContrast} versus $1.1460$ for \texttt{SaunshiTuned} ($13.1\times$ smaller dispersion, a $172\times$ variance reduction), and ratio screening pass rate rises from $44.3\%$ to $74.2\%$. On exact block-clustered aggregate CIs, \texttt{OptContrast} delivers $7.5\times$ to $7.9\times$ narrower intervals ($56\times$ to $63\times$ lower variance): on Decile~0, \texttt{OptContrast} detects $\hat{R}_* = +0.0159$ $[+0.0019, 0.0317]$ (width $0.0298$, $p = 0.013$), whereas \texttt{SaunshiTuned} returns a negative, uninformative estimate of $-0.0348$ $[-0.1532, 0.0836]$ (width $0.2367$, $p = 0.722$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{../figures/fig_app_sensitivity.png}
+\caption{Sensitivity analyses on CIFAR-10. Panel A: ResNet-9 ($B = 256, d = 50{,}000$) under random initialization, fixed initialization $\theta_0$ ($18\%$ reduction in $\hat{\sigma}^2$), and under-trained $p = 0.25$ subsets. Panel B: backbone and output-scale robustness ($d = 128, B = 512$); ResNet-18 and MobileNetV2 agree closely on logit margin ($\hat{R}_{\mathrm{add}}^2 = 0.825$ vs.\ $0.819$), whereas nonlinear output links (cross-entropy loss and softmax probability) drop $\hat{R}_{\mathrm{add}}^2$ sharply to $0.556$ and $0.692$.}
+\label{fig:app_sensitivity}
+\end{figure}
+
+\paragraph{Sensitivity checks: initialization, output scale, backbone, and under-training.}
+Figure~\ref{fig:app_sensitivity} summarizes all four predeclared sensitivity analyses. First, fixing weight initialization $\theta_0$ cuts $\hat{\sigma}^2$ by $3.6\times$ on frozen-feature MLP probes ($0.843 \to 0.234$, preserving $\hat{R}_{\mathrm{add}}^2 = 0.811$), but cuts ResNet-9 $\hat{\sigma}^2$ by only $18\%$ ($1.079 \to 0.884$, preserving $\hat{R}_{\mathrm{add}}^2 = 0.940$), proving that data augmentation and mini-batch ordering rather than weight initialization drive most deep-network retraining variance. Second, changing the target output metric on group MLP ($d = 128$) drops median $\hat{R}_{\mathrm{add}}^2$ from $0.825$ (logit margin) to $0.556$ (cross-entropy loss) and $0.692$ (probability), giving a direct quantitative justification for \citet{ilyas2022datamodels}'s choice of logit margins. Third, swapping frozen ResNet-18 embeddings for MobileNetV2 yields virtually identical additivity ($\hat{R}_{\mathrm{add}}^2 = 0.825$ vs.\ $0.819$). Fourth, on the ResNet-9 $p = 0.25$ run ($15$ epochs at batch size $512$, only $360$ SGD steps), under-convergence ($68.4\%$ mean accuracy, range $51\%$ to $77\%$) inflates noise relative to systematic signal ($\hat{\sigma}^2 = 1.05$ vs.\ $\widehat{\operatorname{Var}}(f) = 0.13$), producing aggregate $\hat{R}_* = -0.024 \pm 0.084$ (consistent with zero) and underscoring the importance of checking convergence stability alongside $R_*$.
+
+\section{Limitations and Practical Scope}
+\label{sec:limitations}
+
+Four honest boundaries govern our framework. First, single-scale calibration $Q/c$ retains a persistent worst-case $1/17 \approx 5.88\%$ spectral distortion even as $B \to \infty$ (Theorem~\ref{thm:minimax}); achieving arbitrary-precision deconvolution of individual degrees $\ell$ requires signed multi-scale combinations that reintroduce variance inflation. Second, finite-sample Student-$t$ intervals require at least $M \ge 16$ independent quartets (or studentized percentile-$t$ bootstrap at smaller $M$) to control skewness. Third, as proved in Theorem~\ref{thm:inference}, rare high-order point-mass interactions (such as an $8$-way AND firing on $0.3\%$ of subsets) cannot be detected by any non-adaptive $O(1)$-budget design without $M \ge 133$ blocks. Fourth, on noisy deep networks at individual-example granularity ($d = 50{,}000$), single-point non-additivity detection at $B = 512$ remains noise-limited by $\sigma^2 \gg R_*$, making margin-decile aggregation or group-level audits the appropriate high-power operating regime.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Before committing heavy compute to training-data attribution, practitioners can diagnose the exact balance between additive signal ($W_1$), irreducible non-additivity ($R_*$), and retraining stochasticity ($\sigma^2$) in a few hundred model trainings independent of dataset size $d$. By proving the sharp $1/17$ asymptotic minimax optimality of the universal exchange fraction $u^*(p) = \min(1/2, \tfrac{2}{3}(1-p))$, pairing minimax quartets with $2^q$ Walsh cubes for fast screening, and demonstrating $60\times$ to $172\times$ variance reduction over two-point noise stability on CIFAR-10 ResNet-9, this work provides a statistically calibrated, compute-efficient front-end audit for additive and nonlinear TDA.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}
