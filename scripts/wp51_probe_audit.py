@@ -15,6 +15,7 @@ Implements:
 from __future__ import annotations
 
 import json
+import multiprocessing as mp
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -171,7 +172,7 @@ def eval_tasks_parallel(tasks: list[tuple], n_workers: int = 8) -> tuple[np.ndar
     margins = np.empty((n, T), dtype=np.float64)
     losses = np.empty((n, T), dtype=np.float64)
     probs = np.empty((n, T), dtype=np.float64)
-    with ProcessPoolExecutor(max_workers=n_workers) as ex:
+    with ProcessPoolExecutor(max_workers=n_workers, mp_context=mp.get_context("fork")) as ex:
         for tid, m, l, pr in ex.map(_train_single_probe, tasks, chunksize=4):
             margins[tid] = m
             losses[tid] = l
